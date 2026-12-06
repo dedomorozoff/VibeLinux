@@ -1,0 +1,31 @@
+# 12-vibelive-ai — базовые пакеты под CLI AI-агентов.
+#
+# Сами агенты ставятся в install из npm и GitHub-релизов, здесь только то,
+# что нужно им для запуска и что есть в Debian trixie.
+
+# Node.js: почти все CLI-агенты распространяются как npm-пакеты
+nodejs
+npm
+ca-certificates
+
+# Скачивание релизов и распаковка
+curl
+wget
+jq
+unzip
+
+# Сборка нативных зависимостей npm (node-pty и подобное)
+build-essential
+python3
+python3-venv
+
+# Работа с ключами/токенами агентов через системный keyring
+gnome-keyring
+libsecret-tools
+
+# Терминальный мультиплексор для длинных сессий агентов
+tmux
+
+# Просмотр JSON-ответов и MCP-конфигов
+jq
+less

@@ -1,0 +1,187 @@
+#!/bin/bash
+# /minioslib и /minios_build.conf существуют только внутри chroot сборки.
+# shellcheck disable=SC1091
+#
+# 13-vibelive-branding — визуальная идентичность VibeLinux USB в XFCE.
+#
+# Апстримный 04-xfce-desktop ставит обои MiniOS и тему Greybird-MiniOS.
+# Здесь мы их аккуратно замещаем: обои, тема GTK, иконки, пункт меню,
+# приветственное окно. Порядок важен — модуль идёт после апстримных,
+# поэтому последнее слово за нами.
+#
+# Обязательное условие: обои должны существовать до правки xfce4-desktop.xml,
+# иначе XFCE отрисует пустой рабочий стол.
+
+set -e          # exit on error
+set -o pipefail # exit on pipeline error
+set -u          # treat unset variable as error
+. /minioslib || exit 1
+. /minios_build.conf || exit 1
+
+console_colors
+
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+WALLPAPER="/usr/share/backgrounds/vibelinux-wallpaper.jpg"
+
+information "VibeLinux USB: брендинг"
+
+/condinapt -l "${SCRIPT_DIR}/packages.list" \
+    -c /minios_build.conf \
+    -m /condinapt.map || {
+    echo "Не удалось установить пакеты брендинга."
+    exit 1
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Обои
+# ─────────────────────────────────────────────────────────────────────────────
+# В rootcopy-install лежит уже сконвертированный JPEG (см. build-vibe-usb.sh).
+# Если файла нет — оставляем обои MiniOS и честно предупреждаем.
+if [[ -f "${WALLPAPER}" ]]; then
+    information "Обои VibeLinux на месте: ${WALLPAPER}"
+
+    # Заменяем путь во всех xfconf-профилях, где апстрим прописал свои обои.
+    while IFS= read -r -d '' xml; do
+        sed -i \
+            -e "s|image-path\" type=\"string\" value=\"[^\"]*\"|image-path\" type=\"string\" value=\"${WALLPAPER}\"|g" \
+            -e "s|/usr/share/backgrounds/minios[^\"<]*|${WALLPAPER}|g" \
+            "${xml}"
+    done < <(find /etc/skel/.config /root/.config -name "xfce4-desktop.xml" -print0 2>/dev/null)
+
+    # Светофор: убеждаемся, что подстановка сработала хотя бы в одном файле
+    if ! grep -rqs "vibelinux-wallpaper" /etc/skel/.config/xfce4 2>/dev/null; then
+        warning "Путь к обоям не подставился в xfce4-desktop.xml — проверьте шаблон"
+    fi
+else
+    warning "Нет ${WALLPAPER}: останутся обои MiniOS (конвертация SVG не удалась?)"
+fi
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Окно приветствия для lightdm (если greeter установлен)
+# ─────────────────────────────────────────────────────────────────────────────
+if [[ -f /usr/share/backgrounds/vibelinux-wallpaper.jpg ]]; then
+    if [[ -f /etc/lightdm/lightdm-gtk-greeter.conf ]]; then
+        sed -i -E "s|^[[:space:]]*background=.*|background=/usr/share/backgrounds/vibelinux-wallpaper.jpg|" \
+            /etc/lightdm/lightdm-gtk-greeter.conf
+    fi
+fi
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Пункт меню «VibeLinux» — рядом с апстримным разделом MiniOS
+# ─────────────────────────────────────────────────────────────────────────────
+mkdir -p /usr/share/desktop-directories /etc/xdg/menus/applications-merged
+
+cat > /usr/share/desktop-directories/vibelinux.directory <<'DIR'
+[Desktop Entry]
+Type=Directory
+Name=VibeLinux
+Comment=Инструменты VibeLinux USB
+Icon=/usr/share/vibelive/branding/vibelinux-logo.svg
+DIR
+
+cat > /etc/xdg/menus/applications-merged/vibelinux.menu <<'MENU'
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<Menu>
+  <Name>Applications</Name>
+  <Menu>
+    <Name>VibeLinux</Name>
+    <Directory>vibelinux.directory</Directory>
+    <Include><Category>X-VibeLinux</Category></Include>
+  </Menu>
+</Menu>
+MENU
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Welcome App
+# ─────────────────────────────────────────────────────────────────────────────
+cat > /usr/local/bin/vibe-welcome <<'WELCOME'
+#!/bin/bash
+# VibeLinux USB — приветствие и первые шаги.
+#
+# Работает и в графике (yad/zenity), и в терминале (текстовый режим):
+# live-образ часто запускают без GUI-инструментов.
+
+set -u
+
+TITLE="VibeLinux USB — с чего начать"
+
+BODY="Поздравляем, система загрузилась.
+
+ЧТО УЖЕ ЕСТЬ
+  • Терминал: kitty, zsh + starship
+  • Редактор: neovim (полный набор — LazyVim, см. ниже)
+  • CLI: eza, bat, fd, rg, fzf, zoxide, btop
+  • Git: lazygit, tig
+  • AI-агенты: vibe-ai покажет список
+
+ПЕРВЫЕ ШАГИ
+  1. Подключите Wi-Fi (иконка сети в трее)
+  2. Откройте терминал: Ctrl+Alt+T
+  3. Проверьте агентов:  vibe-ai
+  4. Шпаргалка:          vibe-help
+  5. Карточка системы:   fastfetch
+
+ПОЛНОЦЕННЫЙ NEOVIM
+  git clone https://github.com/LazyVim/starter ~/.config/nvim
+
+ЛОКАЛЬНЫЕ LLM (после установки на диск)
+  sudo install-ollama && sudo ai-setup
+
+ПАРОЛИ LIVE-СЕССИИ
+  пользователь vibe — пароль задан при сборке
+  root — в build/vibelive-usb/root-secret.txt
+
+ВАЖНО ПРО ПЕРСИСТЕНТНОСТЬ
+  Всё, что вы меняете, живёт в оперативной памяти. Файлы на флешке
+  появятся, только если сборка включает persistence-раздел."
+
+if command -v yad >/dev/null 2>&1; then
+    yad --title="${TITLE}" --text="${BODY}" --width=620 --height=520 \
+        --button="Закрыть:0" --center --sticky --no-markup 2>/dev/null && exit 0
+elif command -v zenity >/dev/null 2>&1; then
+    zenity --info --title="${TITLE}" --width=620 --text="${BODY}" 2>/dev/null && exit 0
+fi
+
+printf '\n╭─ %s ─╮\n\n%s\n\n' "${TITLE}" "${BODY}"
+read -r -p "Нажмите Enter, чтобы закрыть..." _
+WELCOME
+chmod 0755 /usr/local/bin/vibe-welcome
+
+# Ярлык в меню и на рабочем столе
+cat > /usr/share/applications/vibe-welcome.desktop <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=VibeLinux: с чего начать
+Comment=Приветствие и первые шаги в VibeLinux USB
+Exec=kitty --title "VibeLinux" vibe-welcome
+Icon=/usr/share/vibelive/branding/vibelinux-logo.svg
+Terminal=false
+Categories=X-VibeLinux;Utility;
+Keywords=vibe;welcome;start;
+DESK
+chmod 0644 /usr/share/applications/vibe-welcome.desktop
+
+mkdir -p /etc/skel/Desktop
+cp /usr/share/applications/vibe-welcome.desktop /etc/skel/Desktop/
+chmod 0755 /etc/skel/Desktop/vibe-welcome.desktop
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Автозапуск приветствия при первом входе (один раз)
+# ─────────────────────────────────────────────────────────────────────────────
+mkdir -p /etc/skel/.config/autostart
+cat > /etc/skel/.config/autostart/vibe-welcome.desktop <<'AUTO'
+[Desktop Entry]
+Type=Application
+Name=VibeLinux: приветствие
+Exec=sh -c 'if [ ! -f "$HOME/.config/.vibelive-welcomed" ]; then mkdir -p "$HOME/.config"; touch "$HOME/.config/.vibelive-welcomed"; kitty --title VibeLinux vibe-welcome; fi'
+Icon=/usr/share/vibelive/branding/vibelinux-logo.svg
+Terminal=false
+X-GNOME-Autostart-enabled=true
+OnlyShowIn=XFCE;
+AUTO
+chmod 0644 /etc/skel/.config/autostart/vibe-welcome.desktop
+
+echo "PACKAGE=vibelive-branding" > /.package
+echo "VERSION=1.0" >> /.package
+
+information "VibeLinux USB: брендинг применён"

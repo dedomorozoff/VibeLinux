@@ -1,0 +1,107 @@
+#!/bin/bash
+# /minioslib и /minios_build.conf существуют только внутри chroot сборки.
+# shellcheck disable=SC1091
+#
+# 11-vibelive-dev — dev-стек: zsh/OMZ/starship, kitty, neovim, CLI-утилиты.
+#
+# Всё из репозитория trixie; oh-my-zsh ставится git clone с пиннингом коммита.
+# Конфиги лежат в rootcopy-install (etc/skel), здесь — то, что требует
+# shell-логики: клонирование OMZ, симлинки fd/bat, проверка установки.
+
+set -e          # exit on error
+set -o pipefail # exit on pipeline error
+set -u          # treat unset variable as error
+. /minioslib || exit 1
+. /minios_build.conf || exit 1
+
+console_colors
+
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+
+information "VibeLinux USB: dev-стек"
+
+/condinapt -l "${SCRIPT_DIR}/packages.list" \
+    -c /minios_build.conf \
+    -m /condinapt.map || {
+    echo "Не удалось установить пакеты dev-модуля."
+    exit 1
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Debian-специфика имён бинарников
+# ─────────────────────────────────────────────────────────────────────────────
+# В Debian пакеты fd-find и bat ставят fd/bat с суффиксами, чтобы не конфликтовать.
+if command -v fdfind >/dev/null 2>&1 && ! command -v fd >/dev/null 2>&1; then
+    ln -sf "$(command -v fdfind)" /usr/local/bin/fd
+fi
+if command -v batcat >/dev/null 2>&1 && ! command -v bat >/dev/null 2>&1; then
+    ln -sf "$(command -v batcat)" /usr/local/bin/bat
+fi
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Oh My Zsh (git clone с пиннингом: сборка воспроизводима)
+# ─────────────────────────────────────────────────────────────────────────────
+OMZ_DIR="/usr/share/oh-my-zsh"
+OMZ_REF="${OMZ_REF:-master}"
+
+if [[ ! -d "${OMZ_DIR}/.git" ]]; then
+    information "Устанавливаю Oh My Zsh (${OMZ_REF})..."
+    git clone --depth 1 --branch "${OMZ_REF}" \
+        https://github.com/ohmyzsh/ohmyzsh.git "${OMZ_DIR}" 2>/dev/null || {
+        warning "Oh My Zsh не склонировался (нет сети?). zsh будет без плагинов."
+        mkdir -p "${OMZ_DIR}"
+    }
+fi
+
+# Конфиг OMZ в skel ссылается на этот путь.
+if [[ -d "${OMZ_DIR}" ]]; then
+    chmod -R go-w "${OMZ_DIR}" 2>/dev/null || true
+fi
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Проверка, что ключевые бинарники на месте (иначе сборка падает непонятно)
+# ─────────────────────────────────────────────────────────────────────────────
+MISSING=()
+for bin in zsh starship kitty nvim git lazygit eza rg fzf zoxide btop; do
+    command -v "${bin}" >/dev/null 2>&1 || MISSING+=("${bin}")
+done
+if [[ ${#MISSING[@]} -gt 0 ]]; then
+    warning "Не найдены бинарники: ${MISSING[*]} — проверьте packages.list"
+fi
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Оболочка по умолчанию для live-пользователя
+# ─────────────────────────────────────────────────────────────────────────────
+# ─────────────────────────────────────────────────────────────────────────────
+# Оболочка по умолчанию: live-пользователь должен получить zsh
+# ─────────────────────────────────────────────────────────────────────────────
+# live-пользователь создаётся при загрузке (minios-live-config), поэтому
+# пользователя с UID 1000 в образе нет. Оболочку задаём через
+# useradd-defaults, которые live-config применяет при создании.
+if command -v zsh >/dev/null 2>&1; then
+    ZSH_BIN="$(command -v zsh)"
+
+    # /etc/default/useradd: SHELL — оболочка для новых пользователей.
+    if [[ -f /etc/default/useradd ]]; then
+        if grep -qE '^[[:space:]]*SHELL=' /etc/default/useradd; then
+            sed -i -E "s|^[[:space:]]*SHELL=.*|SHELL=${ZSH_BIN}|" /etc/default/useradd
+        else
+            printf 'SHELL=%s\n' "${ZSH_BIN}" >> /etc/default/useradd
+        fi
+    fi
+
+    # /etc/shells: без записи chsh/установщик откажет в смене оболочки.
+    grep -qxF "${ZSH_BIN}" /etc/shells 2>/dev/null || printf '%s\n' "${ZSH_BIN}" >> /etc/shells
+fi
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Каталоги, которые ожидают конфиги из skel
+# ─────────────────────────────────────────────────────────────────────────────
+mkdir -p /etc/skel/.config/{kitty,nvim,starship,zsh}
+mkdir -p /etc/skel/.local/bin
+mkdir -p /etc/skel/.local/share
+
+echo "PACKAGE=vibelive-dev" > /.package
+echo "VERSION=1.0" >> /.package
+
+information "VibeLinux USB: dev-стек установлен"

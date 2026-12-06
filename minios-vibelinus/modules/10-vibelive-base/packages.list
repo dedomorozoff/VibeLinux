@@ -1,0 +1,47 @@
+# 10-vibelive-base — пакеты базового слоя VibeLinux USB.
+#
+# Правила формата condinapt:
+#   +pv=standard   — только для нашего варианта (standard)
+#   -d=<suite>     — исключить для конкретного дистрибутива
+#   || <alt>       — альтернатива, если основного нет
+#
+# Всё здесь должно существовать в Debian 13 trixie (проверено по
+# packages.debian.org/trixie на момент написания).
+
+# Идентичность и метаданные
+lsb-release
+debianutils
+
+# Диагностика и «первое впечатление»
+fastfetch
+
+# Шрифты интерфейса: Inter для XFCE, JetBrains Mono для кода
+fonts-inter
+fonts-jetbrains-mono
+
+# Кодировка и локали
+locales
+console-setup
+keyboard-configuration
+
+# Базовые утилиты, которых обычно не хватает на live-образе
+less
+file
+tree
+unzip
+zip
+p7zip-full || 7zip
+zstd
+xz-utils
+
+# Сеть
+curl
+wget
+rsync
+openssh-client
+
+# Железо и мониторинг
+pciutils
+usbutils
+lm-sensors
+smartmontools

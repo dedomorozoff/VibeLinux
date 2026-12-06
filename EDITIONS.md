@@ -1,8 +1,9 @@
-# VibeCode OS — Две редакции
+# VibeCode OS — Три редакции
 
 Этот документ описывает различия между редакциями VibeCode OS.
 
 **Основная линия — Arch Linux (rolling): полная (KDE Plasma 6) и минимальная (CLI) редакции.**
+Портативная редакция — Debian 13 + XFCE (VibeLinux USB).
 Ubuntu-редакции (Full / Lite) поддерживаются в статусе legacy.
 
 ---
@@ -93,6 +94,55 @@ make arch
 - Установщик: archinstall (TUI) + обёртка `vinstall`
 - AI-агенты из коробки: `claude`, `codex`, `qwen`, `kimi`, `kilo`, `mimo`, `cn`, `koda`, `src`, `dmed`, `dmsh`, `dmcode`, `crush`, `opencode`, `agy`, `freebuff`
 - **Доустановка AI-стека:** `/opt/vibecode/scripts/ai/setup-ai-stack.sh`
+
+---
+
+### VibeLinux USB (Debian 13 + XFCE)
+**Портативная live-система для вайбкодинга прямо с флешки**
+
+```
+┌─────────────────────────────────────────────┐
+│  VibeLinux USB                              │
+│  ──────────────────                         │
+│  • Live-система без установки                │
+│  • Debian 13 trixie + XFCE                  │
+│  • Персистентность через раздел changes/    │
+│  • zsh, starship, kitty, neovim             │
+│  • AI-агенты CLI (npm + .deb)                │
+│  • Брендинг VibeLinux + Welcome App         │
+│                                              │
+│  Размер ISO: ~1.6-2 ГБ                      │
+│  База сборки: minios-live                   │
+└─────────────────────────────────────────────┘
+```
+
+**Для кого:**
+- Разработчики, работающие на чужих машинах
+- Демо и воркшопы без установки системы
+- Ремонт/диагностика: загрузился — и уже есть git, rg, neovim
+- Флешка «своя среда всегда с собой»
+
+**Состав:**
+- Debian 13 trixie + XFCE
+- Shell: zsh + Oh My Zsh + starship; терминал kitty
+- CLI: eza, bat, fd, ripgrep, fzf, zoxide, btop, fastfetch
+- Git: git, git-lfs, lazygit, tig
+- Редактор: Neovim (базовый конфиг + подсказка про LazyVim)
+- AI-агенты: claude, qwen, codex, kimi, kilo, mimo, opencode, crush, dmsh, dmcode, dmed
+- Брендинг: обои, заставка lightdm, раздел меню, `vibe-welcome`
+- Ollama и тяжёлый AI-стек — **post-install** (корень live — слой в RAM)
+
+**Сборка:**
+
+```bash
+make usb            # сборка ISO
+make usb-check      # зависимости хоста
+make usb-modules    # только свои модули
+```
+
+**Скрипт:** `minios-vibelinus/scripts/build-vibe-usb.sh`
+**Дельта конфигурации:** `minios-vibelinus/build.conf`
+**Документация:** [docs/VIBELINUX-USB.md](docs/VIBELINUX-USB.md)
 
 ---
 
@@ -254,11 +304,32 @@ make arch
 **Скрипт:** `scripts/build/build-vibe-arch.sh`
 **Профиль:** `archiso-vibelinux/`
 
+### VibeLinux USB ISO
+
+```bash
+# Проверка зависимостей хоста (без root)
+make usb-check
+
+# Сборка
+make usb
+
+# Только модули (быстрая итерация)
+make usb-modules
+
+# Полная сборка с нуля (bootstrap → ISO)
+make usb-full
+```
+
+**Скрипт:** `minios-vibelinus/scripts/build-vibe-usb.sh`
+**Дельта конфигурации:** `minios-vibelinus/build.conf`
+**База:** клон `minios-live` в `build/vibelive-usb/upstream`
+
 ---
 
 ## 📚 Документация
 
 - [PACKAGES.md](PACKAGES.md) — полный список пакетов
+- [VIBELINUX-USB.md](docs/VIBELINUX-USB.md) — портативная редакция (Debian + XFCE)
 - [MINIMAL-UPGRADE.md](docs/MINIMAL-UPGRADE.md) — мастер доустановки (из системы)
 - [UPGRADE-MINIMAL.md](docs/UPGRADE-MINIMAL.md) — мастер доустановки (из репозитория)
 - [DEVSTACK.md](docs/DEVSTACK.md) — dev-стек

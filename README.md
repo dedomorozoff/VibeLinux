@@ -14,20 +14,26 @@
 make arch              # Arch Linux (KDE Plasma + полный стек)
 make legacy-full       # Ubuntu 24.04 Full (KDE Plasma + dev, legacy)
 make legacy-lite       # Ubuntu 24.04 Lite (CLI-only, legacy)
+make usb               # VibeLinux USB (Debian 13 + XFCE, live-с флешки)
 ```
 
 ---
 
 ### 📦 Редакции
 
-| Параметр | **Arch** | **Full (Ubuntu)** | **Lite (Ubuntu)** |
-|----------|----------|-------------------|-------------------|
-| **Размер** | ~3 ГБ | ~3 ГБ | ~1 ГБ |
-| **GUI** | ✅ KDE Plasma 6 | ✅ KDE Plasma | ❌ Только CLI |
-| **Установщик** | ✅ Calamares | ✅ Ubiquity | Текстовый скрипт |
-| **Dev-стек** | ✅ Полный | ✅ Полный | ❌ Базовый |
-| **AI-стек** | ✅ Ollama, opencode, qwen-code | ✅ Ollama, Open WebUI | ❌ |
-| **Назначение** | Desktop для vibe coding | Desktop для разработки | Сервер, контейнеры |
+| Параметр | **Arch** | **Full (Ubuntu)** | **Lite (Ubuntu)** | **USB (Debian)** |
+|----------|----------|-------------------|-------------------|------------------|
+| **Размер** | ~3 ГБ | ~3 ГБ | ~1 ГБ | ~1.6–2 ГБ |
+| **База** | Arch rolling | Ubuntu 24.04 | Ubuntu 24.04 | Debian 13 trixie |
+| **GUI** | ✅ KDE Plasma 6 | ✅ KDE Plasma | ❌ Только CLI | ✅ XFCE |
+| **Установщик** | ✅ Calamares | ✅ Ubiquity | Текстовый скрипт | Live-режим (см. ниже) |
+| **Dev-стек** | ✅ Полный | ✅ Полный | ❌ Базовый | ✅ zsh/kitty/nvim/CLI |
+| **AI-стек** | ✅ Ollama, opencode, qwen-code | ✅ Ollama, Open WebUI | ❌ | ✅ CLI-агенты (Ollama — post-install) |
+| **Назначение** | Desktop для vibe coding | Desktop для разработки | Сервер, контейнеры | Флешка: чужая машина, демо |
+
+**VibeLinux USB** — портативная live-редакция на базе [`minios-live`](https://github.com/minios-linux/minios-live).
+Собрана на Debian 13 + XFCE, ставится на флешку и не требует установки на диск.
+Подробности: [docs/VIBELINUX-USB.md](docs/VIBELINUX-USB.md).
 
 ---
 

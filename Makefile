@@ -26,6 +26,14 @@
 #   make bsd-soft         - локальные сборки из soft/ (AI-агенты)
 #   make bsd-build        - сборка ISO
 #
+# Экспериментальная линия (Debian trixie + XFCE: VibeLinux USB):
+#   make usb              - сборка live-ISO (модули + ISO)
+#   make usb-modules      - только свои модули (быстрая итерация)
+#   make usb-full         - полная сборка с нуля (bootstrap → ISO)
+#   make usb-check        - проверка зависимостей хоста
+#   make usb-upstream     - обновить клон minios-live
+#   make usb-config       - только сгенерировать build.conf
+#
 # Утилиты:
 #   make clean         - очистка артефактов сборки
 #   make help          - справка по доступным командам
@@ -36,6 +44,7 @@
         legacy-full legacy-full-keep legacy-mini legacy-mini-keep \
         legacy-lite legacy-full-vibe legacy-check legacy-check-mini legacy-upgrade \
         bsd bsd-setup bsd-customize bsd-packages bsd-drop bsd-slim bsd-soft bsd-build \
+        usb usb-modules usb-full usb-check usb-upstream usb-config usb-clean \
         clean help \
         full full-keep mini mini-keep lite full-vibe check check-mini upgrade
 
@@ -183,6 +192,42 @@ bsd-build:
 	sh $(ROOT)/freebsd-vibebsd/scripts/20-build-iso.sh
 
 # ============================================================
+# VibeLinux USB: Debian trixie + XFCE (на базе minios-live)
+# ============================================================
+# Вся логика в одном скрипте; цели — тонкие обёртки над ним.
+# Требует root: сборка идёт в chroot (debootstrap + mksquashfs).
+
+# Сборка ISO: свои модули + финальный образ
+usb:
+	@echo "🚀 VibeLinux USB: сборка ISO (Debian trixie + XFCE)..."
+	sudo bash $(ROOT)/minios-vibelinus/scripts/build-vibe-usb.sh
+
+# Только модули: быстрая итерация по 10+/11+/12+/13+
+usb-modules:
+	@echo "🧩 VibeLinux USB: только модули..."
+	sudo bash $(ROOT)/minios-vibelinus/scripts/build-vibe-usb.sh --modules
+
+# Полная сборка с нуля: bootstrap → chroot → модули → ISO
+usb-full:
+	@echo "🚀 VibeLinux USB: полная сборка с нуля..."
+	sudo bash $(ROOT)/minios-vibelinus/scripts/build-vibe-usb.sh --full
+
+# Проверка зависимостей хоста (root не нужен)
+usb-check:
+	@echo "🔍 VibeLinux USB: проверка зависимостей хоста..."
+	bash $(ROOT)/minios-vibelinus/scripts/build-vibe-usb.sh --check
+
+# Обновить клон minios-live
+usb-upstream:
+	@echo "⬇️  VibeLinux USB: обновление minios-live..."
+	sudo bash $(ROOT)/minios-vibelinus/scripts/build-vibe-usb.sh --upstream
+
+# Только сгенерировать build.conf (посмотреть итоговую конфигурацию)
+usb-config:
+	@echo "📝 VibeLinux USB: генерация build.conf..."
+	bash $(ROOT)/minios-vibelinus/scripts/build-vibe-usb.sh --config
+
+# ============================================================
 # Старые имена (deprecated алиасы legacy-целей)
 # ============================================================
 full: legacy-full
@@ -206,6 +251,12 @@ clean:
 	sudo rm -rf /srv/vibe-iso /srv/vibe-iso-work 2>/dev/null || true
 	rm -rf $(ROOT)/out/ 2>/dev/null || true
 	@echo "✅ Очистка завершена"
+
+# Очистка только VibeLinux USB (сгенерированный build.conf, клон, кэш)
+usb-clean:
+	@echo "🧹 VibeLinux USB: очистка рабочего каталога..."
+	sudo rm -rf $(ROOT)/build/vibelive-usb 2>/dev/null || true
+	@echo "✅ Готово"
 
 # Справка
 help:
@@ -238,9 +289,17 @@ help:
 	@echo "  make bsd-soft         - локальные сборки из soft/ (opencode, dmcode, dmed, dmsh)"
 	@echo "  make bsd-build        - сборка ISO"
 	@echo ""
+	@echo "VibeLinux USB (Debian trixie + XFCE, на базе minios-live):"
+	@echo "  make usb              - сборка live-ISO"
+	@echo "  make usb-modules      - только свои модули (быстрая итерация)"
+	@echo "  make usb-full         - полная сборка с нуля (bootstrap → ISO)"
+	@echo "  make usb-check        - проверка зависимостей хоста"
+	@echo "  make usb-upstream     - обновить клон minios-live"
+	@echo "  make usb-config       - только сгенерировать build.conf"
+	@echo "  make usb-clean        - очистить рабочий каталог"
+	@echo ""
 	@echo "Утилиты:"
 	@echo "  make clean       - очистка артефактов (build/, out/, /srv/vibe-iso-work)"
-	@echo "  make help        - эта справка"
-	@echo ""
+	@echo "  make help        - эта справка"	@echo ""
 	@echo "Старые имена (full, mini, lite, check, upgrade, ...) работают как алиасы."
 	@echo "Текущая ОС: $(DETECT_DISTRO)"

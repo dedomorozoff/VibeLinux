@@ -1,0 +1,67 @@
+# VibeLinux USB — starship
+# Тот же промпт, что в Arch-редакции: компактный, с git-контекстом.
+
+format = """
+[┌─────────────────────────────────────────────>](bold #4CC9F0)\
+[│](#4CC9F0)$directory$git_branch$git_status$node$python$rust$golang\
+[└─>](#4CC9F0) $character"""
+
+right_format = """$cmd_duration"""
+
+[character]
+success_symbol = "[➜](bold #2EC4B6)"
+error_symbol = "[✗](bold #F07178)"
+vimcmd_symbol = "[❮](bold #FFE066)"
+
+[directory]
+truncation_length = 3
+truncate_to_repo = true
+format = "[$path]($style)[$read_only]($read_only_style) "
+style = "bold #4CC9F0"
+read_only = " 🔒"
+
+[git_branch]
+symbol = " "
+format = "on [$symbol$branch]($style) "
+style = "bold #7209B7"
+
+[git_status]
+format = '([\[$all_status$ahead_behind\]]($style) )'
+style = "#FFE066"
+conflicted = "🏳"
+ahead = "⇡${count}"
+behind = "⇣${count}"
+diverged = "⇕⇡${ahead_count}⇣${behind_count}"
+untracked = "?${count}"
+modified = "!${count}"
+staged = "+${count}"
+
+[node]
+format = "[⬢ $version]($style) "
+style = "bold #2EC4B6"
+disabled = false
+
+[python]
+format = "[🐍 $version]($style) "
+style = "bold #FFE066"
+disabled = false
+
+[rust]
+format = "[🦀 $version]($style) "
+style = "bold #F07178"
+disabled = false
+
+[golang]
+format = "[🐹 $version]($style) "
+style = "bold #4CC9F0"
+disabled = false
+
+[cmd_duration]
+min_time = 2000
+format = "took [$duration]($style) "
+style = "bold #3B4459"
+
+[hostname]
+ssh_only = true
+format = "@[$hostname]($style) "
+style = "bold #4CC9F0"

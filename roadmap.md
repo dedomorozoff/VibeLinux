@@ -155,3 +155,29 @@
     5.  Podman-интеграция: `linux_enable` + `ocijail`, перенос docker-compose-сценариев (Open WebUI)
     6.  NVIDIA: Vulkan-бэкенд Ollama, драйверы
 *   **Ограничения:** root в образе read-only (см. backlog 1), нет Docker (Podman/LL), поддержка свежего железа хуже Linux, Ollama — amd64.
+
+---
+
+### **Портативная редакция: VibeLinux USB (Debian 13 + XFCE) | Статус: 🧱 каркас собран**
+
+*   **Цель:** Закрыть сценарий, который не решают Arch- и Ubuntu-линии: прийти со своей средой на чужую машину. Флешка вместо установки.
+*   **База:** Debian 13 trixie + XFCE через конструктор [`minios-live`](https://github.com/minios-linux/minios-live) (squashfs-модули + `changes/` для персистентности).
+*   **Что реализовано (`minios-vibelinus/`):**
+    - ✅ Дельта-`build.conf` (58 переопределений поверх апстрима): `trixie` / `xfce` / `standard`, `LIVEKITNAME=vibelinux`, локаль `ru_RU`, TZ `Europe/Moscow`, меню `ru_RU`, dracut-initramfs
+    - ✅ Обёртка сборки: клон апстрима в `build/`, наложение дельты, линковка модулей в `environments/xfce`, запуск стадий (`build-modules` → `build-iso`)
+    - ✅ Модуль `10-vibelive-base`: идентичность VibeLinux USB, motd, `vibe-help`, fastfetch
+    - ✅ Модуль `11-vibelive-dev`: zsh + OMZ + starship, kitty, neovim, eza/bat/fd/rg/fzf/zoxide/btop, lazygit/tig
+    - ✅ Модуль `12-vibelive-ai`: 11 CLI-агентов (npm + `.deb` из GitHub-релизов), изоляция сбоев, реестр `vibe-ai`
+    - ✅ Модуль `13-vibelive-branding`: обои, lightdm, раздел меню, `vibe-welcome`
+    - ✅ Make-цели: `usb`, `usb-modules`, `usb-full`, `usb-check`, `usb-upstream`, `usb-config`, `usb-clean`
+    - ✅ Учётные данные не в репозитории: хеши генерируются при сборке (`build/vibelive-usb/build.conf`, chmod 600)
+*   **Задачи (backlog):**
+    1.  **Сквозная сборка ISO на чистом хосте (блокер):** нужны root и хостовый `minios-dpkg-state` из `deb.minios.dev`; проверить `build-bootstrap` → `build-iso` без кэша
+    2.  Smoke-тест в VirtualBox/QEMU: загрузка BIOS + UEFI, старт XFCE, `vibe-ai`, `vibe-welcome`
+    3.  Проверить работу каждого агента в live-сессии (npm-пакеты в chroot, права `/usr/local/bin`)
+    4.  Персистентность: автосоздание `changes/` при первом запуске + документация для пользователя
+    5.  Установщик на диск: собрать `minios-installer` в образ или дать ссылку на отдельный ISO
+    6.  Сборка в CI (GitHub Actions): кэш apt + `minios-dpkg-state`, артефакт ISO
+    7.  Проверить, что обои/тема не перебиваются апстримным `04-xfce-desktop` при обновлении MiniOS
+    8.  Локализация меню загрузчика: убедиться, что `MENU_LANG=ru_RU` реально применяется
+*   **Ограничения:** установки на диск в образе нет; Ollama и тяжёлый AI-стек только post-install (корень live — слой в RAM); AI-агенты зависят от внешних npm-имён и тегов релизов.

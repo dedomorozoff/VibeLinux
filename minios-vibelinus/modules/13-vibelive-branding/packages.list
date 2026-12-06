@@ -1,0 +1,22 @@
+# 13-vibelive-branding — пакеты визуальной части.
+#
+# Тема Greybird-MiniOS и иконки elementary-minios уже приходят из
+# апстримного 04-xfce-desktop, здесь только то, что нужно самому брендингу
+# и Welcome App.
+
+# Диалоги для vibe-welcome: yad в XFCE выглядит нативнее zenity
+yad
+zenity
+
+# Утилита выбора файлов/уведомлений в скриптах приветствия
+libnotify-bin
+
+# Иконки, на которые ссылается .desktop
+hicolor-icon-theme
+adwaita-icon-theme
+
+# Шрифт интерфейса (если 10-базовый слой ещё не поставил)
+fonts-inter
+
+# Центр приложений и настройки шрифтов — пригодятся в первые минуты
+lxappearance

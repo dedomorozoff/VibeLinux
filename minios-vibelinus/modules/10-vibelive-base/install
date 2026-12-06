@@ -1,0 +1,208 @@
+#!/bin/bash
+# /minioslib и /minios_build.conf существуют только внутри chroot сборки.
+# shellcheck disable=SC1091
+#
+# 10-vibelive-base — идентичность VibeLinux USB внутри live-системы.
+#
+# Что делает:
+#   * выпускает /etc/vibelive-release, /etc/os-release, /etc/lsb-release;
+#   * кладёт motd с шпаргалкой «что есть в системе»;
+#   * готовит каталоги /opt/vibelive/{scripts,branding};
+#   * добавляет fastfetch с конфигом бренда.
+#
+# Запускается в chroot на стадии build-modules. Переменные окружения приходят
+# из /minios_build.conf и /minioslib, поэтому локальные копии не читаем.
+
+set -e          # exit on error
+set -o pipefail # exit on pipeline error
+set -u          # treat unset variable as error
+. /minioslib || exit 1
+. /minios_build.conf || exit 1
+
+console_colors
+
+SCRIPT_DIR="$(dirname "$(readlink -f "$0")")"
+VIBE_VERSION="${VIBE_VERSION:-0.1.0}"
+VIBE_CODENAME="${VIBE_CODENAME:-first-light}"
+
+information "VibeLinux USB: идентичность системы (${VIBE_VERSION})"
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Пакеты базового слоя
+# ─────────────────────────────────────────────────────────────────────────────
+/condinapt -l "${SCRIPT_DIR}/packages.list" \
+    -c /minios_build.conf \
+    -m /condinapt.map || {
+    echo "Не удалось установить пакеты базового модуля."
+    exit 1
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Идентичность дистрибутива
+# ─────────────────────────────────────────────────────────────────────────────
+
+# os-release: часть полей MiniOS заменяем на свои, остальное оставляем.
+if [[ -f /etc/os-release ]]; then
+    cp /etc/os-release /etc/os-release.minios.bak
+fi
+
+cat > /etc/os-release <<EOF
+PRETTY_NAME="VibeLinux USB ${VIBE_VERSION} (${VIBE_CODENAME})"
+NAME="VibeLinux USB"
+VERSION="${VIBE_VERSION} (${VIBE_CODENAME})"
+VERSION_ID="${VIBE_VERSION}"
+ID=vibelinux
+ID_LIKE=debian
+ANSI_COLOR="0;36"
+HOME_URL="https://github.com/anomalyco/VibeLinux"
+DOCUMENTATION_URL="https://github.com/anomalyco/VibeLinux/blob/main/docs/VIBELINUX-USB.md"
+SUPPORT_URL="https://github.com/anomalyco/VibeLinux/issues"
+BUG_REPORT_URL="https://github.com/anomalyco/VibeLinux/issues"
+PRIVACY_POLICY_URL="https://github.com/anomalyco/VibeLinux"
+VARIANT="USB"
+VARIANT_ID=vibelinux-usb
+BASE_DISTRIBUTION="Debian 13 trixie"
+BASE_TECHNOLOGY="MiniOS livekit"
+EOF
+
+cat > /etc/vibelive-release <<EOF
+VibeLinux USB ${VIBE_VERSION} (${VIBE_CODENAME})
+База: Debian trixie + XFCE, live-конструктор MiniOS (minios-live)
+Проект: https://github.com/anomalyco/VibeLinux
+EOF
+
+cat > /etc/lsb-release <<EOF
+DISTRIB_ID=VibeLinux
+DISTRIB_RELEASE=${VIBE_VERSION}
+DISTRIB_CODENAME=${VIBE_CODENAME}
+DISTRIB_DESCRIPTION="VibeLinux USB ${VIBE_VERSION}"
+EOF
+
+# ─────────────────────────────────────────────────────────────────────────────
+# motd: первое, что видит пользователь в терминале
+# ─────────────────────────────────────────────────────────────────────────────
+# Рамка намеренно без правого бортика: кириллица в UTF-8 занимает 2 байта
+# на символ, посимвольное выравнивание по ширине байтов съезжает.
+cat > /etc/motd <<EOF
+
+   ┌──────────────────────────────────────────────┐
+   │  VibeLinux USB ${VIBE_VERSION}
+   │  Debian trixie + XFCE · вайбкодинг с флешки
+   └──────────────────────────────────────────────┘
+
+  Что уже стоит:
+    zsh · starship · kitty · neovim · git · lazygit
+    eza · bat · fd · ripgrep · fzf · zoxide · btop · fastfetch
+
+  AI-агенты в терминале:  vibe-ai  (покажет список)
+    claude · qwen · codex · opencode · crush · kimi · kilo
+    mimo · freebuff · dmsh · dmcode · dmed
+
+  Полезное:
+    vibe-welcome     приветствие и настройка первых минут
+    vibe-help        шпаргалка по системе
+    fastfetch        карточка системы
+    sudo -i          root (пароль в build/vibelive-usb/root-secret.txt)
+
+  Персистентность: изменения живут в RAM. Сохранить на флешку —
+  меню загрузчика → «Persistence» (если включено в сборке).
+
+EOF
+
+# MOTD не должен перебиваться апстримным minios-motd, если он есть.
+rm -f /etc/update-motd.d/*minios* 2>/dev/null || true
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Каталоги VibeLinux
+# ─────────────────────────────────────────────────────────────────────────────
+mkdir -p /opt/vibelive/scripts /opt/vibelive/branding /opt/vibelive/docs
+mkdir -p /usr/share/vibelive/branding
+
+# Шпаргалка vibe-help
+cat > /usr/local/bin/vibe-help <<'HELP'
+#!/bin/bash
+# VibeLinux USB — краткая шпаргалка.
+cat <<'TXT'
+VibeLinux USB — шпаргалка
+
+  ФАЙЛЫ
+    thunar .            файловый менеджер в текущем каталоге
+    bat <файл>          cat с подсветкой синтаксиса
+    eza -la             ls для людей
+    fd <шаблон>         поиск файлов вместо find
+    rg <текст>          поиск по содержимому
+    fzf                 нечёткий поиск (Ctrl+T — файлы, Alt+C — каталоги)
+
+  GIT
+    lazygit             TUI для git
+    tig                 история в терминале
+
+  AI-АГЕНТЫ
+    vibe-ai             список агентов и их состояние
+    claude              Anthropic Claude Code
+    qwen                Qwen Code
+    codex               OpenAI Codex CLI
+    opencode            opencode (TUI-агент)
+    crush               Charm Crush
+    dmsh                natural language shell
+    kilo, mimo, kimi, freebuff, dmcode, dmed
+
+  СИСТЕМА
+    fastfetch           карточка системы
+    btop                мониторинг ресурсов
+    vibe-welcome        приветствие и настройка
+    sudo -i             root
+
+  СЕТЬ
+    nmcli device wifi list         список сетей
+    nmcli device wifi connect SSID password '...'
+
+TXT
+HELP
+chmod 0755 /usr/local/bin/vibe-help
+
+# ─────────────────────────────────────────────────────────────────────────────
+# fastfetch: карточка системы вместо дефолтного logo
+# ─────────────────────────────────────────────────────────────────────────────
+mkdir -p /etc/fastfetch
+cat > /etc/fastfetch/config.jsonc <<'FF'
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/dev/doc/json_schema.json",
+  "logo": {
+    "type": "small",
+    "padding": { "top": 1, "left": 2 }
+  },
+  "display": {
+    "separator": "  ",
+    "color": { "keys": "cyan" }
+  },
+  "modules": [
+    "title",
+    "separator",
+    { "type": "os", "key": " ОС", "keyColor": "cyan" },
+    { "type": "kernel", "key": " Ядро" },
+    { "type": "de", "key": " DE" },
+    { "type": "wm", "key": " WM" },
+    { "type": "shell", "key": " Shell" },
+    { "type": "terminal", "key": " Терминал" },
+    { "type": "cpu", "key": " CPU" },
+    { "type": "memory", "key": " RAM" },
+    { "type": "disk", "key": " Диск" },
+    "break",
+    { "type": "custom", "key": " Vibe", "format": "AI-агенты: vibe-ai" }
+  ]
+}
+FF
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Группы live-пользователя (штатный механизм MiniOS)
+# ─────────────────────────────────────────────────────────────────────────────
+USER_GROUPS_DIR="/usr/share/live/config/user-default-groups.d"
+mkdir -p "${USER_GROUPS_DIR}"
+printf 'video audio plugdev netdev powerdev bluetooth\n' > "${USER_GROUPS_DIR}/vibelive-base.groups"
+
+# Модуль помечается для сборщика: имя и версия попадут в имя слоя.
+echo "PACKAGE=vibelive-base" > /.package
+echo "VERSION=${VIBE_VERSION}" >> /.package
+
+information "VibeLinux USB: идентичность установлена"

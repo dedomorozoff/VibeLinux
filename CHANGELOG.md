@@ -3,6 +3,22 @@
 ## [Unreleased]
 
 ### Added
+- **VibeLinux USB — третья редакция: Debian 13 trixie + XFCE на базе [`minios-live`](https://github.com/minios-linux/minios-live)** — портативный live-образ для вайбкодинга с флешки, без установки на диск. Своя линия `minios-vibelinus/`: дельта-`build.conf` (58 переопределений поверх апстримного), обёртка `scripts/build-vibe-usb.sh` (клон апстрима в `build/vibelive-usb/upstream`, наложение дельты, линковка модулей в `environments/xfce`) и четыре модуля:
+  - `10-vibelive-base` — `/etc/os-release` как VibeLinux USB, `motd` со шпаргалкой, `vibe-help`, `fastfetch` с конфигом бренда
+  - `11-vibelive-dev` — zsh + Oh My Zsh (пиннинг коммита) + starship, kitty (тот же `kitty.conf`, что в Arch), neovim с базовым `init.lua`, eza/bat/fd/rg/fzf/zoxide/btop, git + lazygit + tig
+  - `12-vibelive-ai` — 11 CLI-агентов: npm (`claude`, `qwen`, `codex`, `kimi`, `kilo`, `mimo`, `opencode`) и готовые `.deb` из GitHub-релизов (`crush`, `dmsh`, `dmcode`, `dmed`); каждый ставится изолированно — сбой даёт `warning`, а не падение ISO; реестр установленного показывает `vibe-ai`
+  - `13-vibelive-branding` — обои VibeLinux вместо стоковых MiniOS во всех `monitorN`, заставка lightdm, раздел «VibeLinux» в меню, `vibe-welcome` (yad/zenity + текстовый fallback)
+  - Make-цели: `usb`, `usb-modules`, `usb-full`, `usb-check`, `usb-upstream`, `usb-config`, `usb-clean`
+  - Учётные данные live-сессии генерируются при сборке в `build/vibelive-usb/build.conf` (chmod 600), в репозитории их нет
+
+### Changed
+- `EDITIONS.md` — три редакции вместо двух; `README.md` — таблица с колонкой USB; `PACKAGES.md` — состав USB-редакции; `roadmap.md` — новая линия в фазе 5
+
+### Notes
+- **VibeLinux USB не собирался сквозным прогоном на этом хосте**: нужен root и хостовый пакет `minios-dpkg-state` из `deb.minios.dev`. Проверено статически: `bash -n` по всем скриптам, генерация `build.conf`, линковка модулей, наличие всех 66 имён пакетов в trixie и реальность npm-имён/тегов релизов агентов
+- Ollama, PyTorch и Open WebUI в USB-образ не входят: корень live-системы — слой в RAM. Они остаются post-install
+
+### Added (ранее)
 - **Freebuff CLI (`freebuff`) в обеих Arch-редакциях** — бесплатный AI coding agent от Codebuff ставится из npm (`npm install -g freebuff`) вместе с остальными предустановленными агентами, попадает в обёртку с кэшем в `/tmp`, в `ai-launcher`, Welcome App и MOTD мини-редакции
 - **dmsh / dmcode / dmed в Arch и Arch Minimal тянутся из GitHub-релизов надёжнее** — общий хелпер `fetch_gh_pkg`: сначала api.github.com (с опциональным `GITHUB_TOKEN`), при лимите/недоступности API — тег из редиректа и парсинг `expanded_assets`, затем офлайн-фоллбек `soft/<tool>/`. `-debug`-пакеты отфильтровываются; в мини-редакции dmed теперь ставится Arch-пакетом (как dmsh/dmcode), raw binary остаётся фоллбеком
 - **Мини-редакция (Arch, CLI): dmcode и dmsh теперь реально в образе** — `scripts/build/build-vibe-arch-minimal.sh` не тянул эти пакеты, поэтому их не было в ISO, хотя MOTD их рекламирует. Добавлена загрузка Arch-пакетов из GitHub-релизов с офлайн-фоллбэком на `soft/<tool>/`; распаковкой занимается `customize_airootfs.sh` (`pacman -U` в archiso-chroot не работает)
