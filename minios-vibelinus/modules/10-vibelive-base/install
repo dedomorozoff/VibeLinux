@@ -41,7 +41,7 @@ information "VibeLinux USB: идентичность системы (${VIBE_VERS
 # Идентичность дистрибутива
 # ─────────────────────────────────────────────────────────────────────────────
 
-# os-release: часть полей MiniOS заменяем на свои, остальное оставляем.
+# os-release: заменяем поля MiniOS на VibeLinux.
 if [[ -f /etc/os-release ]]; then
     cp /etc/os-release /etc/os-release.minios.bak
 fi
@@ -62,12 +62,12 @@ PRIVACY_POLICY_URL="https://github.com/anomalyco/VibeLinux"
 VARIANT="USB"
 VARIANT_ID=vibelinux-usb
 BASE_DISTRIBUTION="Debian 13 trixie"
-BASE_TECHNOLOGY="MiniOS livekit"
+BASE_TECHNOLOGY="MiniOS livekit (upstream)"
 EOF
 
 cat > /etc/vibelive-release <<EOF
 VibeLinux USB ${VIBE_VERSION} (${VIBE_CODENAME})
-База: Debian trixie + XFCE, live-конструктор MiniOS (minios-live)
+База: Debian trixie + XFCE, live-конструктор minios-live
 Проект: https://github.com/anomalyco/VibeLinux
 EOF
 
@@ -91,12 +91,15 @@ cat > /etc/motd <<EOF
    └──────────────────────────────────────────────┘
 
   Что уже стоит:
-    zsh · starship · kitty · neovim · git · lazygit
+    zsh · starship · kitty · neovim · zed · git · lazygit
     eza · bat · fd · ripgrep · fzf · zoxide · btop · fastfetch
 
   AI-агенты в терминале:  vibe-ai  (покажет список)
-    claude · qwen · codex · opencode · crush · kimi · kilo
+    claude · qwen · codex · opencode · cline · crush · kimi · kilo
     mimo · freebuff · dmsh · dmcode · dmed
+  VirtualBox: guest-utils/x11 включены (для корректного размера экрана)
+
+  Мониторинг:  diskwatch · netwatch
 
   Полезное:
     vibe-welcome     приветствие и настройка первых минут
@@ -143,9 +146,14 @@ VibeLinux USB — шпаргалка
     qwen                Qwen Code
     codex               OpenAI Codex CLI
     opencode            opencode (TUI-агент)
+    cline               Cline CLI
     crush               Charm Crush
     dmsh                natural language shell
     kilo, mimo, kimi, freebuff, dmcode, dmed
+
+  МОНИТОРИНГ
+    diskwatch           монитор дисков (TUI)
+    netwatch            монитор сети (TUI)
 
   СИСТЕМА
     fastfetch           карточка системы
@@ -195,7 +203,7 @@ cat > /etc/fastfetch/config.jsonc <<'FF'
 FF
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Группы live-пользователя (штатный механизм MiniOS)
+# Группы live-пользователя (штатный механизм minios-live)
 # ─────────────────────────────────────────────────────────────────────────────
 USER_GROUPS_DIR="/usr/share/live/config/user-default-groups.d"
 mkdir -p "${USER_GROUPS_DIR}"

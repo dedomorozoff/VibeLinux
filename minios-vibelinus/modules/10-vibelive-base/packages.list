@@ -45,3 +45,7 @@ pciutils
 usbutils
 lm-sensors
 smartmontools
+
+# VirtualBox guest (для запуска VibeLinux в VirtualBox)
+virtualbox-guest-utils
+virtualbox-guest-x11

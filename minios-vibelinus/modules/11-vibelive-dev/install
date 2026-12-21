@@ -59,6 +59,72 @@ if [[ -d "${OMZ_DIR}" ]]; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
+# Zed editor (официальный tarball, best-effort)
+# ─────────────────────────────────────────────────────────────────────────────
+install_zed() {
+    local arch url ver tmp zed_dir
+    case "$(uname -m)" in
+        x86_64)        arch="x86_64" ;;
+        aarch64|arm64) arch="aarch64" ;;
+        *) warning "Zed: неподдерживаемая архитектура $(uname -m)"; return 1 ;;
+    esac
+    command -v curl >/dev/null 2>&1 || { warning "Zed: curl не найден"; return 1; }
+
+    information "Устанавливаю Zed (${arch})..."
+    ver="$(curl -fsSL --retry 3 https://api.github.com/repos/zed-industries/zed/releases/latest 2>/dev/null \
+        | grep -oP '"tag_name"\s*:\s*"\K[^"]+' | head -1 || true)"
+    url="https://github.com/zed-industries/zed/releases/latest/download/zed-linux-${arch}.tar.gz"
+    tmp="$(mktemp -d)"
+    if ! curl -fL --retry 3 "$url" -o "$tmp/zed.tar.gz" 2>/dev/null; then
+        warning "Zed: не удалось скачать ${url}"
+        rm -rf "$tmp"; return 1
+    fi
+    rm -rf /usr/local/lib/zed
+    mkdir -p /usr/local/lib
+    if ! tar -xzf "$tmp/zed.tar.gz" -C /usr/local/lib 2>/dev/null; then
+        warning "Zed: не удалось распаковать архив"
+        rm -rf "$tmp"; return 1
+    fi
+    # Архив распаковывается как zed.app/ или zed-linux-*/ в зависимости от версии.
+    zed_dir="$(find /usr/local/lib -maxdepth 1 -type d \( -name 'zed.app' -o -name 'zed-linux-*' -o -name 'zed-*' \) | head -1 || true)"
+    if [[ -n "$zed_dir" && "$zed_dir" != "/usr/local/lib/zed" ]]; then
+        mv "$zed_dir" /usr/local/lib/zed
+    fi
+    if [[ -x /usr/local/lib/zed/bin/zed ]]; then
+        ln -sf /usr/local/lib/zed/bin/zed /usr/local/bin/zed
+        ln -sf /usr/local/lib/zed/bin/zed /usr/local/bin/zeditor
+        # desktop/icon для XFCE меню
+        mkdir -p /usr/share/applications
+        if [[ -f /usr/local/lib/zed/share/applications/zed.desktop ]]; then
+            sed 's|Exec=.*|Exec=/usr/local/bin/zed %F|; s|Icon=.*|Icon=zed|; s|^Categories=.*|Categories=Development;TextEditor;X-VibeLinux;|' \
+                /usr/local/lib/zed/share/applications/zed.desktop > /usr/share/applications/zed.desktop || true
+        else
+            cat > /usr/share/applications/zed.desktop <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=Zed
+Comment=Code editor
+Exec=/usr/local/bin/zed %F
+Icon=zed
+Terminal=false
+Categories=Development;TextEditor;X-VibeLinux;
+StartupWMClass=dev.zed.Zed
+DESK
+        fi
+        if [[ -d /usr/local/lib/zed/share/icons ]]; then
+            cp -a /usr/local/lib/zed/share/icons/* /usr/share/icons/ 2>/dev/null || true
+        fi
+        information "Zed ${ver:-latest} установлен"
+    else
+        warning "Zed: бинарник не найден после распаковки"
+        rm -rf "$tmp"; return 1
+    fi
+    rm -rf "$tmp"
+}
+
+install_zed || true
+
+# ─────────────────────────────────────────────────────────────────────────────
 # Проверка, что ключевые бинарники на месте (иначе сборка падает непонятно)
 # ─────────────────────────────────────────────────────────────────────────────
 MISSING=()

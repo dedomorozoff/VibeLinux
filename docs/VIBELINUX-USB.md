@@ -3,9 +3,11 @@
 Live-образ **Debian 13 trixie + XFCE** для вайбкодинга прямо с флешки:
 dev-стек, CLI AI-агенты и брендинг VibeLinux «из коробки».
 
-> Статус: каркас собран и проверен статически. Сквозная сборка ISO на этом
-> хосте не прогонялась (нужен root и `minios-dpkg-state`). См.
-> «Что проверено, а что нет».
+> Статус: **экспериментальная / кривая**. Каркас и модули есть, но сквозная
+> сборка minios-live пока не отлажена до конца (зависимости хоста,
+> особенности загрузчика/`LIVEKITNAME`, поведение в QEMU/на железе). Перед
+> релизом нужен полный прогон `make usb` на Debian/Ubuntu-хосте с root и
+> пакетами minios-live.
 
 ---
 
@@ -74,8 +76,10 @@ debootstrap squashfs-tools xorriso mtools grub-common sbsigntool
 rsync jq openssl curl binutils gpg gettext dosfstools xz-utils lz4 zstd
 ```
 
-Плюс **`minios-dpkg-state`** из собственного репозитория MiniOS — без него не
-работают стадии `build-live`/`build-modules`/`build-boot`:
+Плюс **`minios-dpkg-state` версии не ниже 12.2.0** из собственного
+репозитория MiniOS — без него не работают стадии
+`build-live`/`build-modules`/`build-boot` (апстрим `minios-live` 6.0.5
+явно требует `>= 12.2.0`):
 
 ```bash
 curl -fsSL https://deb.minios.dev/minios-linux.asc | sudo tee /etc/apt/keyrings/minios.asc >/dev/null
@@ -121,10 +125,11 @@ VIBELIVE_USER_PASSWORD='...' VIBELIVE_ROOT_PASSWORD='...' make usb
 |---|---|
 | Shell | zsh + Oh My Zsh (пиннинг коммита) + starship |
 | Терминал | kitty (тот же `kitty.conf`, что в Arch-редакции) |
-| Редактор | neovim с базовым `init.lua` и подсказкой про LazyVim |
+| Редакторы | neovim (базовый `init.lua` + подсказка про LazyVim), Zed (официальный tarball, best-effort) |
 | CLI | eza, bat, fd, ripgrep, fzf, zoxide, btop |
 | Git | git, git-lfs, lazygit, tig |
 | Рантаймы | nodejs, npm, python3 + venv, pipx, build-essential |
+| Мониторинг | diskwatch, netwatch (статические релизы, TUI) |
 
 Конфиги лежат в `rootcopy-install/etc/skel` — попадают live-пользователю и
 пользователю, созданному при установке на диск.
@@ -142,6 +147,8 @@ Node-стек (npm):
 | `kilo` | `@kilocode/cli` |
 | `mimo` | `@mimo-ai/cli` |
 | `opencode` | `opencode-ai` |
+| `cline` | `cline` |
+| `freebuff` | `freebuff` |
 
 Готовые `.deb` из GitHub-релизов:
 
@@ -151,6 +158,16 @@ Node-стек (npm):
 | `dmsh` | `dedomorozoff/dmsh` |
 | `dmcode` | `dedomorozoff/dmcode` |
 | `dmed` | `dedomorozoff/dmed` |
+
+Статические бинарники из GitHub-релизов (tar.gz):
+
+| Команда | Репозиторий |
+|---|---|
+| `diskwatch` | `matthart1983/diskwatch` (static linux tarball) |
+| `netwatch` | `matthart1983/netwatch` (static linux tarball) |
+
+`opencode` ставится из npm-пакета `opencode-ai@latest`. На декабрь 2026 это
+ветка 1.19.x — публичного `opencode-ai` с мажорной версией 2 в npm нет.
 
 Каждый агент ставится изолированно: сбой одного даёт предупреждение, но не
 валит сборку. Что реально встало — `vibe-ai`.
@@ -164,9 +181,10 @@ live-системы — слой в RAM; модели на несколько г
 
 - обои `vibelinux-wallpaper.jpg` вместо стоковых MiniOS (все `monitorN`)
 - заставка lightdm
-- раздел «VibeLinux» в меню приложений
+- раздел «VibeLinux» в меню приложений (включая Zed, `vibe-ai`, DiskWatch, NetWatch)
 - `vibe-welcome` — окно первых шагов (yad/zenity, с текстовым fallback)
 - автозапуск приветствия — один раз на профиль
+- гостевые драйверы VirtualBox (`virtualbox-guest-utils`, `virtualbox-guest-x11`)
 
 ---
 

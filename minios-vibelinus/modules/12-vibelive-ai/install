@@ -135,6 +135,63 @@ deb_install() {
     return 1
 }
 
+tarbin_install() {
+    # tarbin_install <команда> <repo> <шаблон-ассета> <описание> [bin-path-in-archive]
+    # Шаблон: {ver} — версия без v, {arch} — x86_64/aarch64, {arch_gnu} — x86_64/aarch64.
+    local bin="$1" repo="$2" asset_tpl="$3" desc="$4" inner="${5:-$1}"
+    local arch ver asset url
+
+    case "$(uname -m)" in
+        x86_64)        arch="x86_64" ;;
+        aarch64|arm64) arch="aarch64" ;;
+        *)             warning "AI: ${desc} — неподдерживаемая архитектура $(uname -m)"; return 1 ;;
+    esac
+
+    information "AI: ${desc} (github: ${repo})"
+    ver="$(curl -fsSL --retry 3 "https://api.github.com/repos/${repo}/releases/latest" 2>/dev/null \
+        | grep -oP '"tag_name"\s*:\s*"\K[^"]+' | head -1 || true)"
+
+    if [[ -z "${ver}" ]]; then
+        warning "AI: ${desc} — не удалось узнать последнюю версию (${repo})"
+        return 1
+    fi
+
+    asset="${asset_tpl//\{ver\}/${ver#v}}"
+    asset="${asset//\{arch\}/${arch}}"
+    url="https://github.com/${repo}/releases/download/${ver}/${asset}"
+
+    if ! curl -fsSL --retry 3 "${url}" -o "${TMP_DIR}/${asset}" 2>/dev/null; then
+        warning "AI: ${desc} — архив не скачался: ${url}"
+        return 1
+    fi
+
+    mkdir -p "${TMP_DIR}/extract-${bin}"
+    if ! tar -xzf "${TMP_DIR}/${asset}" -C "${TMP_DIR}/extract-${bin}" 2>/dev/null; then
+        warning "AI: ${desc} — не удалось распаковать ${asset}"
+        return 1
+    fi
+
+    local found
+    found="$(find "${TMP_DIR}/extract-${bin}" -type f -name "$(basename "${inner}")" | head -1 || true)"
+    if [[ -z "${found}" ]]; then
+        # У некоторых релизов имя файла с суффиксом платформы (diskwatch-linux-x86_64-static).
+        found="$(find "${TMP_DIR}/extract-${bin}" -type f -name "${bin}*" | head -1 || true)"
+    fi
+    if [[ -z "${found}" ]]; then
+        warning "AI: ${desc} — бинарник ${inner} не найден в архиве"
+        return 1
+    fi
+
+    install -Dm 755 "${found}" "/usr/local/bin/${bin}"
+    if command -v "${bin}" >/dev/null 2>&1; then
+        record "${bin}" "${desc}"
+        information "AI: ${bin} ${ver} готов"
+        return 0
+    fi
+    warning "AI: ${desc} — бинарник установлен, но команда ${bin} не найдена"
+    return 1
+}
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Node-стек: агенты, которым нужен только npm
 # ─────────────────────────────────────────────────────────────────────────────
@@ -144,7 +201,9 @@ nm_install codex  "@openai/codex"             "Codex CLI (OpenAI)"       || true
 nm_install kimi   "@moonshot-ai/kimi-code"    "Kimi Code (Moonshot)"     || true
 nm_install kilo   "@kilocode/cli"             "Kilo Code"                || true
 nm_install mimo   "@mimo-ai/cli"              "MiMo Code"                || true
-nm_install opencode "opencode-ai"             "opencode (TUI-агент)"     || true
+nm_install opencode "opencode-ai@latest"      "opencode (TUI-агент)"     || true
+nm_install cline  "cline"                     "Cline CLI"                || true
+nm_install freebuff "freebuff"                 "Freebuff (Codebuff)"      || true
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Готовые .deb из GitHub-релизов
@@ -153,6 +212,15 @@ deb_install crush "charmbracelet/crush"   "crush_{ver}_amd64.deb"   "Crush (Char
 deb_install dmsh  "dedomorozoff/dmsh"     "dmsh-{ver}-amd64.deb"    "dmsh (AI shell)"      || true
 deb_install dmcode "dedomorozoff/dmcode"  "dmcode_{ver}_amd64.deb"  "dmcode (AI coding)"   || true
 deb_install dmed  "dedomorozoff/dmed"     "dmed_{ver}_amd64.deb"    "dmed (AI editor)"     || true
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Статические бинарники из GitHub-релизов (tar.gz)
+# ─────────────────────────────────────────────────────────────────────────────
+# diskwatch/netwatch: отдельные TUI-утилиты (Rust). Берём static build.
+tarbin_install diskwatch "matthart1983/diskwatch" \
+    "diskwatch-linux-{arch}-static.tar.gz" "DiskWatch (TUI disk monitor)" || true
+tarbin_install netwatch "matthart1983/netwatch" \
+    "netwatch-linux-{arch}-static.tar.gz" "NetWatch (TUI network monitor)" || true
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Пояснения для пользователя: что в образе, а что после установки
@@ -199,6 +267,11 @@ while IFS=$'\t' read -r cmd desc; do
         printf "  %-10s %s (команда не найдена)\n" "${cmd}" "${desc}"
     fi
 done < "${REGISTRY}"
+
+echo
+echo "Мониторинг системы:"
+echo "  diskwatch   TUI монитор дисков"
+echo "  netwatch    TUI монитор сети"
 
 echo
 echo "Тяжёлый AI-стек — после установки на диск:"

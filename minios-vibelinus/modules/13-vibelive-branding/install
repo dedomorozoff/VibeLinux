@@ -4,7 +4,7 @@
 #
 # 13-vibelive-branding — визуальная идентичность VibeLinux USB в XFCE.
 #
-# Апстримный 04-xfce-desktop ставит обои MiniOS и тему Greybird-MiniOS.
+# Апстримный 04-xfce-desktop ставит обои/тему MiniOS; заменяем на VibeLinux.
 # Здесь мы их аккуратно замещаем: обои, тема GTK, иконки, пункт меню,
 # приветственное окно. Порядок важен — модуль идёт после апстримных,
 # поэтому последнее слово за нами.
@@ -36,7 +36,7 @@ information "VibeLinux USB: брендинг"
 # Обои
 # ─────────────────────────────────────────────────────────────────────────────
 # В rootcopy-install лежит уже сконвертированный JPEG (см. build-vibe-usb.sh).
-# Если файла нет — оставляем обои MiniOS и честно предупреждаем.
+# Если файла нет — оставляем обои апстрима и честно предупреждаем.
 if [[ -f "${WALLPAPER}" ]]; then
     information "Обои VibeLinux на месте: ${WALLPAPER}"
 
@@ -53,7 +53,7 @@ if [[ -f "${WALLPAPER}" ]]; then
         warning "Путь к обоям не подставился в xfce4-desktop.xml — проверьте шаблон"
     fi
 else
-    warning "Нет ${WALLPAPER}: останутся обои MiniOS (конвертация SVG не удалась?)"
+    warning "Нет ${WALLPAPER}: останутся обои апстрима (конвертация SVG не удалась?)"
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -67,7 +67,7 @@ if [[ -f /usr/share/backgrounds/vibelinux-wallpaper.jpg ]]; then
 fi
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Пункт меню «VibeLinux» — рядом с апстримным разделом MiniOS
+# Пункт меню «VibeLinux»
 # ─────────────────────────────────────────────────────────────────────────────
 mkdir -p /usr/share/desktop-directories /etc/xdg/menus/applications-merged
 
@@ -159,7 +159,44 @@ Terminal=false
 Categories=X-VibeLinux;Utility;
 Keywords=vibe;welcome;start;
 DESK
-chmod 0644 /usr/share/applications/vibe-welcome.desktop
+
+# Ярлыки для терминальных утилит, чтобы они были видны в меню XFCE.
+cat > /usr/share/applications/vibe-ai.desktop <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=Vibe AI Agents
+Comment=Список AI-агентов в терминале
+Exec=kitty --hold -e vibe-ai
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;Utility;X-VibeLinux;
+Keywords=ai;claude;codex;opencode;qwen;
+DESK
+
+cat > /usr/share/applications/diskwatch.desktop <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=DiskWatch
+Comment=TUI монитор дисков
+Exec=kitty --hold -e diskwatch
+Icon=drive-harddisk
+Terminal=false
+Categories=System;Utility;X-VibeLinux;
+Keywords=disk;monitor;tui;
+DESK
+
+cat > /usr/share/applications/netwatch.desktop <<'DESK'
+[Desktop Entry]
+Type=Application
+Name=NetWatch
+Comment=TUI монитор сети
+Exec=kitty --hold -e netwatch
+Icon=network-wired
+Terminal=false
+Categories=Network;System;Utility;X-VibeLinux;
+Keywords=network;monitor;tui;
+DESK
+chmod 0644 /usr/share/applications/vibe-welcome.desktop /usr/share/applications/vibe-ai.desktop /usr/share/applications/diskwatch.desktop /usr/share/applications/netwatch.desktop
 
 mkdir -p /etc/skel/Desktop
 cp /usr/share/applications/vibe-welcome.desktop /etc/skel/Desktop/
